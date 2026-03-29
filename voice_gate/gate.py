@@ -52,15 +52,20 @@ class VoiceGate:
             if self.recently_verified:
                 self._last_verified_at = time.time()
                 output_stream.write(raw_chunk)
-                return
+            else:
+                output_stream.write(np.zeros_like(raw_chunk))
 
             self._speech_buffer.append(audio)
             self._speech_sample_count += len(audio)
             self._samples_since_verify += len(audio)
 
-            output_stream.write(raw_chunk)
+            do_verify = False
+            if self.recently_verified and self._samples_since_verify >= REVERIFY_SAMPLES:
+                do_verify = True
+            elif not self.recently_verified and self._speech_sample_count >= VERIFY_MIN_SAMPLES:
+                do_verify = True
 
-            if self._speech_sample_count >= VERIFY_MIN_SAMPLES:
+            if do_verify:
                 combined = np.concatenate(self._speech_buffer)
                 is_user, score = self.speaker.verify(combined[-SAMPLE_RATE * 3 :])
                 self._speech_buffer.clear()
